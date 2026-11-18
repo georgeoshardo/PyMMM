@@ -20,6 +20,7 @@
 | `steps.omnipose` | loading Omnipose models (stock or checkpoint files) and building masks by affinity |
 | `widgets` | the notebook UIs the steps open: lane, trench and segmentation tuning, the label viewer |
 | `gui.extraction` | the extraction dock in napari: the notebook's steps, extraction included (`python -m pymmm.gui`) |
+| `gui.segmentation` | the segmentation dock in napari: the Segmenter on an experiment group, its checkpoints, settings and runs (`python -m pymmm.gui.segment`) |
 | `parallel` | where batches run: the active Dask client, a process pool, or this process; `local_cluster`, a notebook's Dask cluster, whose workers outlive the Interrupt button (it then drops the queued batches) |
 | `config` | the experiment file |
 | `plotting`, `view` | diagnostic figures; the napari viewer |

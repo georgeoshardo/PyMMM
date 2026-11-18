@@ -39,12 +39,17 @@ def test_channel_colours_by_fluorophore():
     assert channel_colormap("PC") == "gray"
 
 
-def test_the_dock_is_a_napari_widget_of_pymmm():
+def test_the_docks_are_napari_widgets_of_pymmm():
     from importlib.resources import files
 
     import npe2
 
     manifest = npe2.PluginManifest.from_file(files("pymmm") / "napari.yaml")
-    (widget,) = manifest.contributions.widgets
-    (command,) = [c for c in manifest.contributions.commands if c.id == widget.command]
-    assert command.python_name == "pymmm.gui.extraction:ExtractionDock"
+    commands = {c.id: c.python_name for c in manifest.contributions.commands}
+    widgets = {
+        w.display_name: commands[w.command] for w in manifest.contributions.widgets
+    }
+    assert widgets == {
+        "Extraction": "pymmm.gui.extraction:ExtractionDock",
+        "Segmentation": "pymmm.gui.segmentation:SegmentationDock",
+    }

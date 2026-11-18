@@ -20,7 +20,7 @@ pip install -e ".[notebook,segment,view,tracks]"  # and everything else: widgets
 |---|---|---|
 | `notebook` | ipywidgets, ndv | the steps' widgets and ndv viewers in Jupyter |
 | `segment` | omnipose, torch | the Segmenter (Omnipose 2.0 is installed from git, not PyPI; it needs Python 3.13 or older until its aicspylibczi has 3.14 wheels) |
-| `view` | napari, napari-ome-zarr | `python -m pymmm.view`, experiments dropped onto napari, and single trench images |
+| `view` | napari, napari-ome-zarr, pyqtgraph | the extraction and segmentation windows, `python -m pymmm.view`, experiments dropped onto napari, and single trench images |
 | `tracks` | geff | writing tracking runs' GEFFs |
 
 `pixi run test` and `pixi run notebook` use this repository's own environment: PyMMM
@@ -96,7 +96,18 @@ After extraction:
   It runs on the active Dask client's workers if there is one, else in a process pool or
   in this process. A Dask worker on another machine needs only the environment and
   PyMMM: each task carries a trench's frames and returns its labels, the checkpoints go
-  to each worker once, and the notebook alone writes the experiment group.
+  to each worker once, and the notebook alone writes the experiment group. The
+  segmentation window runs the Segmenter in napari and needs only the experiment group:
+
+  ```bash
+  python -m pymmm.gui.segment experiments/experiment.toml    # or the experiment group
+  ```
+
+  Tick the fine-tuned checkpoints in a folder, the base first. Try the settings on the
+  trench under the slider: each checkpoint's labels come back as a layer, with a plot of
+  cells per frame. Then segment a few trenches, and then the rest. As in the extraction
+  dock, a stopped run resumes where it left off and labels are never cleared, so other
+  checkpoints or settings need a new segmentation name.
 - `Tracker(path, segmentation, chaintrack=".../chain.py")` tracks every trench with
   [chaintrack](https://github.com/georgeoshardo/chaintrack), a program kept outside PyMMM
   (clone it and give the path to its `chain.py`): `fit(trenches, recipe)` measures the

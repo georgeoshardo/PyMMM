@@ -1,5 +1,5 @@
 # PyMMM as a napari plugin: a reader for experiment groups (pymmm.view), and the
-# extraction dock (pymmm.gui.extraction) in the Plugins menu.
+# extraction and segmentation docks (pymmm.gui) in the Plugins menu.
 # An experiment group is a folder, and napari offers every reader that accepts folders
 # for any folder dropped (filename_patterns only match files), so PyMMM is among the
 # choices for any folder; it opens experiment groups only.
@@ -13,6 +13,9 @@ contributions:
     - id: pymmm.extraction_dock
       title: Register an ND2, detect its lanes and trenches, preview the trenches
       python_name: pymmm.gui.extraction:ExtractionDock
+    - id: pymmm.segmentation_dock
+      title: Segment an experiment group's trenches with Omnipose checkpoints
+      python_name: pymmm.gui.segmentation:SegmentationDock
   readers:
     - command: pymmm.read_experiment
       filename_patterns: []
@@ -20,3 +23,5 @@ contributions:
   widgets:
     - command: pymmm.extraction_dock
       display_name: Extraction
+    - command: pymmm.segmentation_dock
+      display_name: Segmentation
