@@ -2,16 +2,16 @@
 authors = ["Georgeos Hardo <gh464@cantab.ac.uk>"]
 channels = ["conda-forge"]
 name = "PyMMM"
-platforms = ["linux-64"]
+platforms = [{ platform = "linux-64", cuda = "12" }]
 version = "0.1.0"
 
-# A development environment: PyMMM itself, editable, with the notebook, view and
-# tracks extras, so its dependencies are those of pyproject.toml. The conda
-# packages below only take the heavy ones from conda-forge rather than PyPI. The
-# segment extra (omnipose, torch) is left out: it needs omnipose 2.0 from git and
-# PyTorch for the GPU, which this environment does not install.
+# A development environment: PyMMM itself, editable, with every extra, so its
+# dependencies are those of pyproject.toml. The conda packages below only take the
+# heavy ones from conda-forge rather than PyPI (PyTorch built for the GPU among
+# them). Python 3.13 because omnipose pulls in aicspylibczi (through bioio-czi),
+# which has no 3.14 wheels yet.
 [dependencies]
-python = ">=3.11"
+python = "3.13.*"
 nd2 = "*"
 xarray = ">=2026.2.0,<2027"
 dask = "*"
@@ -26,17 +26,22 @@ matplotlib = "*"
 tqdm = "*"
 pandas = "*"
 napari = ">=0.10.0,<0.11"
+pytorch-gpu = "*"
+torchvision = "*"
 jupyterlab = "*"
 ipykernel = "*"
 ipywidgets = "*"
 pytest = "*"
+pytest-xdist = ">=3.6,<4"
 
 [pypi-dependencies]
 # napari 0.10 runs on Qt 6 only. PyQt6 from PyPI: conda-forge has only 6.8, whose
 # right-hand dock splitters don't drag, and 6.11.0, which napari excludes.
 pyqt6 = ">=6.9.1,<6.10"
-pymmm = { path = ".", editable = true, extras = ["notebook", "view", "tracks"] }
+pymmm = { path = ".", editable = true, extras = ["notebook", "segment", "view", "tracks"] }
+# omnipose 2.0 is not on PyPI yet; 1.1.4 depends on aicsimageio (zarr<2.16).
+omnipose = { git = "https://github.com/kevinjohncutler/omnipose", rev = "3e909ad" }
 
 [tasks]
-test = "python -m pytest tests -v"
+test = "python -m pytest -n 4 tests"
 notebook = "python -m jupyter lab"

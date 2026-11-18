@@ -12,19 +12,19 @@ has a widget for tuning its settings on real images before it runs on every FOV.
 ## Install
 
 ```bash
-pip install -e .                        # read ND2s, run the steps, read and write the experiment group
-pip install -e ".[notebook,view]"       # with the widgets and viewers
+pip install -e .                                  # read ND2s, run the steps, read and write the experiment group
+pip install -e ".[notebook,segment,view,tracks]"  # and everything else: widgets, Omnipose, napari, GEFFs
 ```
 
 | extra | adds | for |
 |---|---|---|
 | `notebook` | ipywidgets, ndv | the steps' widgets and ndv viewers in Jupyter |
-| `segment` | omnipose, torch | the Segmenter (Omnipose 2.0 is installed from git, not PyPI) |
+| `segment` | omnipose, torch | the Segmenter (Omnipose 2.0 is installed from git, not PyPI; it needs Python 3.13 or older until its aicspylibczi has 3.14 wheels) |
 | `view` | napari, napari-ome-zarr | `python -m pymmm.view`, experiments dropped onto napari, and single trench images |
 | `tracks` | geff | writing tracking runs' GEFFs |
 
-`pixi run test` and `pixi run notebook` use this repository's own environment (PyMMM
-with the `notebook`, `view` and `tracks` extras).
+`pixi run test` and `pixi run notebook` use this repository's own environment: PyMMM
+with every extra, and PyTorch for the GPU.
 
 ## The pipeline
 

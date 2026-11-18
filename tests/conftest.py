@@ -1,8 +1,8 @@
 """Shared fixtures, and the markers of the tests that need an install extra.
 
 A test marked ``notebook``, ``segment``, ``tracks`` or ``view`` is skipped when its
-extra is not installed: ``pytest -m segment`` runs the Omnipose tests (the seg
-environment), ``pytest -m "not segment"`` everything else.
+extra is not installed: ``pytest -m segment`` runs the Omnipose tests,
+``pytest -m "not segment"`` everything else.
 """
 
 from __future__ import annotations

@@ -29,13 +29,12 @@
 ```bash
 python -m pytest -n 4 tests                    # all, on 4 workers (pytest-xdist)
 python -m pytest -n 4 tests -m "not golden"    # without the golden tests (seconds)
-python -m pytest tests -m segment              # the Omnipose tests (the seg environment)
+python -m pytest tests -m segment              # the Omnipose tests
 ```
 
 Four workers is the fastest: each worker runs the golden pipeline's setup (about 12 s)
 itself, so more workers repeat it more often, and `--dist loadfile` runs the golden
-pipeline's file on one worker, end to end. In the main repo, run the default and seg
-environments at the same time (about 45 s for both).
+pipeline's file on one worker, end to end.
 
 One test file per module, named after it (`test_steps_extraction.py` for
 `pymmm/steps/extraction.py`, `test_widgets_lanes.py` for `pymmm/widgets/lanes.py`). Their

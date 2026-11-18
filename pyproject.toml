@@ -55,7 +55,7 @@ addopts = "--strict-markers"
 markers = [
     "golden: pins PyMMM's output on real data (tests/golden; needs the ty013 ND2)",
     "notebook: needs the notebook extra (ndv, ipywidgets): the widgets",
-    "segment: needs the segment extra (omnipose, torch): the seg and GPU environments",
+    "segment: needs the segment extra (omnipose, torch)",
     "tracks: needs the tracks extra (geff)",
     "view: needs the view extra (napari)",
 ]
