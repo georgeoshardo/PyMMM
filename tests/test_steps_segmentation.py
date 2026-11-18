@@ -476,6 +476,54 @@ def test_a_failed_trench_keeps_the_others_and_resume_finishes(segmenter, monkeyp
     assert segmenter.is_complete()
 
 
+def test_progress_counts_trenches_and_cancel_keeps_the_finished(segmenter):
+    import threading
+
+    from pymmm.parallel import Cancelled
+
+    cancel = threading.Event()
+    seen = []
+
+    def progress(done, total):
+        seen.append((done, total))
+        if done == 1:
+            cancel.set()
+
+    # in this process, the two trenches in flight are segmented as they are queued:
+    # both are written, the third never starts
+    with pytest.raises(Cancelled, match="cancelled"):
+        segmenter.segment(show_progress=False, progress=progress, cancel=cancel)
+    assert seen == [(0, 3), (1, 3), (2, 3)] and segmenter.finished() == [10, 11]
+
+    seen.clear()
+    failed = segmenter.segment(show_progress=False, progress=lambda *a: seen.append(a))
+    assert seen == [(2, 3), (3, 3)] and segmenter.is_complete()
+    assert failed == {}
+
+
+def test_cancel_writes_the_trenches_a_pool_is_running(experiment, fake_model, tmp_path):
+    import threading
+
+    from pymmm.parallel import Cancelled
+
+    seg = _ensemble(
+        experiment, _models(tmp_path), params={"masks": "eval", "min_contrast": "off"}
+    )
+    seg._loader = "fake_experiment:load_fake_model"
+    cancel = threading.Event()
+    seen = []
+
+    def progress(done, total):
+        seen.append(done)
+        if done == 1:
+            cancel.set()  # the second trench is already running by now
+
+    with pytest.raises(Cancelled):
+        seg.segment(workers=2, show_progress=False, progress=progress, cancel=cancel)
+    # every trench whose labels came back after the cancel is written too
+    assert seen[-1] >= 2 and len(seg.finished()) == seen[-1]
+
+
 def test_a_worker_with_other_code_refuses_the_task(segmenter):
     import dataclasses
 

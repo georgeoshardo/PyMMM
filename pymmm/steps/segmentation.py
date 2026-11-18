@@ -26,7 +26,8 @@ import logging
 import os
 import socket
 import tempfile
-from collections.abc import Iterator, Mapping, Sequence
+import threading
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -38,7 +39,7 @@ import numpy as np
 import zarr
 from tqdm.auto import tqdm
 
-from pymmm.parallel import Runner, shared
+from pymmm.parallel import Cancelled, Runner, shared
 from pymmm.store.experiment_group import (
     calibration,
     has_segmentation,
@@ -161,7 +162,7 @@ def _check_spec(name: str, spec: Mapping[str, Any]) -> dict[str, Any]:
     return spec
 
 
-def _clean_params(params: Mapping[str, Any]) -> dict[str, Any]:
+def clean_params(params: Mapping[str, Any]) -> dict[str, Any]:
     """Base settings: known keys only; ``min_contrast`` ``"off"`` (TOML has no null) is ``None``."""
     unknown = sorted(set(params) - set(DEFAULT_PARAMS))
     if unknown:
@@ -584,7 +585,7 @@ class Segmenter:
             path = self.checkpoint_path(h)
             if path is not None and not path.is_file():
                 raise FileNotFoundError(f"hypothesis {h}: no checkpoint {path}")
-        self._params = _clean_params(saved["params"] if same else (params or {}))
+        self._params = clean_params(saved["params"] if same else (params or {}))
         if self._params["floor"] is None:
             self._params["floor"] = self.estimate_floor(self._params["floor_sigma"])
 
@@ -675,7 +676,7 @@ class Segmenter:
         Returns the finished trenches whose labels were made with other settings:
         :meth:`segment` will ask for them to be re-segmented too.
         """
-        self._params = _clean_params(
+        self._params = clean_params(
             {k: v for k, v in params.items() if k in DEFAULT_PARAMS}
         )
         self._bounds.clear()
@@ -876,7 +877,9 @@ class Segmenter:
         workers: int = 1,
         threads: int = 1,
         show_progress: bool = True,
-    ) -> None:
+        progress: Callable[[int, int], None] | None = None,
+        cancel: threading.Event | None = None,
+    ) -> dict[int, dict[str, list[int]]]:
         """Segment the trenches under every hypothesis and write their label images.
 
         Each trench is finished once its label images are all written, so an
@@ -910,6 +913,21 @@ class Segmenter:
             CPU threads of each worker (this process, alone, uses them all).
         show_progress : bool
             Show a tqdm progress bar.
+        progress : callable | None
+            Called as ``progress(finished, n_trenches)`` of ``trenches`` before the
+            first trench (those an earlier run finished count) and as each trench's
+            labels come back, for a front end's progress bar.
+        cancel : threading.Event | None
+            Set it to stop: no more trenches start, those already running in a
+            process pool (or in this process) finish and are written, those on a Dask
+            cluster are dropped, and then :class:`~pymmm.parallel.Cancelled` is raised.
+            Segmenting again resumes from there.
+
+        Returns
+        -------
+        dict
+            The frames Omnipose failed on (left empty) in this run,
+            ``{trench_id: {hypothesis: frames}}``.
         """
         wanted = (
             list(self.trench_ids) if trenches is None else [int(t) for t in trenches]
@@ -921,8 +939,11 @@ class Segmenter:
         self._prepare(root, wanted, resume)
         todo = [t for t in wanted if not has_segmentation(root, t, self.name)]
         failed_frames: dict[int, dict[str, list[int]]] = {}
+        n_finished = len(wanted) - len(todo)
+        if progress is not None:
+            progress(n_finished, len(wanted))
 
-        progress = tqdm(
+        bar = tqdm(
             total=len(todo),
             desc=f"{self.name} {', '.join(self.hypotheses)}",
             disable=not show_progress,
@@ -953,9 +974,15 @@ class Segmenter:
 
                 pending = _read_next()
                 running: dict[Any, tuple[int, tuple[float, float]]] = {}
+                stopping = False
                 while pending is not None or running:
+                    if not stopping and cancel is not None and cancel.is_set():
+                        stopping, pending = True, None
+                        runner.cancel()  # the queued ones never start
                     # at most two trenches per worker thread: one running, one waiting
                     while pending is not None and len(running) < 2 * runner.slots:
+                        if cancel is not None and cancel.is_set():
+                            break
                         trench_id, stack, bounds = pending.result()
                         pending = _read_next()
                         future = runner.submit(
@@ -963,7 +990,14 @@ class Segmenter:
                         )
                         running[future] = (trench_id, bounds)
                     # the finished ones first, so a failure does not drop labels already made
-                    for future in sorted(runner.wait_first(list(running)), key=_failed):
+                    if not running:
+                        continue
+                    done = runner.wait_first(list(running))
+                    for future in [f for f in done if f.cancelled()]:
+                        running.pop(future)
+                    for future in sorted(
+                        [f for f in done if not f.cancelled()], key=_failed
+                    ):
                         trench_id, bounds = running.pop(future)
                         packed, failed, made_on = future.result()
                         if failed:
@@ -979,14 +1013,22 @@ class Segmenter:
                                 made_on,
                             )
                         )
-                        progress.update()
+                        bar.update()
+                        n_finished += 1
+                        if progress is not None:
+                            progress(n_finished, len(wanted))
                     for write in [w for w in writes if w.done()]:
                         writes.remove(write)
                         write.result()
                 for write in writes:
                     write.result()
+                if stopping:
+                    raise Cancelled(
+                        f"segmentation {self.name} cancelled; the trenches finished so "
+                        "far are kept, and segmenting again goes on from there"
+                    )
         finally:
-            progress.close()
+            bar.close()
             reader.shutdown(wait=False, cancel_futures=True)
             writer.shutdown(wait=True)  # the labels already made are kept
 
@@ -1001,6 +1043,7 @@ class Segmenter:
                 f"  Omnipose failed on {n_failed} frames (left empty) in trenches "
                 f"{sorted(failed_frames)}; see each label image's attrs['pymmm']['failed_frames']"
             )
+        return failed_frames
 
     # ------------------------------------------------------------------
     # Interactive tuning and viewing
